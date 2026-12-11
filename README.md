@@ -195,6 +195,11 @@ Tubed is a front end. The real work is done by [yt-dlp](https://github.com/yt-dl
 Tubed doesn't bundle these tools. It downloads them from their official sources, and
 each is covered by its own license.
 
+## License
+
+Tubed is released under the [MIT License](LICENSE). The tools it downloads (yt-dlp, FFmpeg,
+Deno) are separate projects under their own licenses.
+
 ## Disclaimer
 
 Tubed is an independent project, not affiliated with or endorsed by YouTube or Google. Only
