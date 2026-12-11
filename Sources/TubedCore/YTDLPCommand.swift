@@ -6,6 +6,8 @@ public enum YTDLPCommand {
     public static let progressMarker = "TUBED|"
     /// Marker that prefixes the final file path line.
     public static let pathMarker = "TUBEDPATH|"
+    /// Marker that prefixes the suggested file name printed during the info fetch.
+    public static let filenameMarker = "TUBEDFILENAME|"
 
     /// Arguments shared by every invocation.
     static func common(tools: ToolPaths, extras: ExtraOptions) -> [String] {
@@ -21,25 +23,41 @@ public enum YTDLPCommand {
         return args
     }
 
-    /// `yt-dlp -J`: fetch metadata (title, thumbnail, formats) without downloading.
+    /// Fetches metadata (title, thumbnail, formats) without downloading. Prints two
+    /// lines: the file name the naming template produces (after `filenameMarker`),
+    /// then the full info JSON (equivalent to `-J`).
     public static func infoArguments(url: String, tools: ToolPaths, extras: ExtraOptions) -> [String] {
-        common(tools: tools, extras: extras) + ["--dump-single-json", "--no-warnings", "--", url]
+        common(tools: tools, extras: extras) + [
+            "--output", template(extras),
+            "--print", "\(filenameMarker)%(filename)s",
+            "--print", "%()j",
+            "--no-warnings",
+            "--", url,
+        ]
+    }
+
+    static func template(_ extras: ExtraOptions) -> String {
+        let t = extras.filenameTemplate.trimmingCharacters(in: .whitespaces)
+        return t.isEmpty ? ExtraOptions.defaultTemplate : t
     }
 
     /// Arguments to download using a previously saved `-J` file, so yt-dlp skips
     /// the slow extraction step a second time.
+    /// `outputTemplate` overrides the naming template from Settings (used when the
+    /// user typed a name for this download).
     public static func downloadArguments(
         source: Source,
         destination: URL,
         options: DownloadOptions,
         extras: ExtraOptions,
-        tools: ToolPaths
+        tools: ToolPaths,
+        outputTemplate: String? = nil
     ) -> [String] {
         var args = common(tools: tools, extras: extras)
 
         args += [
             "--paths", destination.path,
-            "--output", extras.filenameTemplate.isEmpty ? ExtraOptions.defaultTemplate : extras.filenameTemplate,
+            "--output", outputTemplate ?? template(extras),
             "--newline",
             "--progress",
             "--progress-template",

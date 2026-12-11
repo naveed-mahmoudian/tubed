@@ -8,10 +8,12 @@ dependencies. It runs on macOS 15 Sequoia and later, on both Apple Silicon and I
 - Paste or drop a link to see the title, thumbnail, length and the resolutions it offers.
 - Download **video** (MP4, MKV or WebM; Best, 4K down to 360p) or **audio only** (MP3, M4A,
   Opus, FLAC, WAV, or Original with no re-encoding; Best VBR down to 128 kbps).
-- Choose where files are saved. The default is `~/Downloads`.
+- Choose where files are saved (the default is `~/Downloads`) and, if you like, type a
+  name for the file. Plain words are fine: no yt-dlp syntax needed.
 - Downloads run in a queue with progress, speed and time remaining. You can cancel, retry,
   open a finished file or show it in Finder.
-- **Settings:** file name template, how many downloads run at once, Apple-compatible
+- **Settings:** a file naming pattern (Title, Title [Video ID], Channel - Title, Upload
+  Date - Title, a folder per channel, or your own yt-dlp template), how many downloads run at once, Apple-compatible
   (H.264/AAC) video, notifications, embedded cover art, metadata and chapters, subtitles
   (embedded or `.srt`), and browser cookies for age-restricted or members-only videos.
 - Everything happens on your Mac. Tubed only goes online to talk to YouTube and to

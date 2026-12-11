@@ -5,6 +5,9 @@ import TubedCore
 struct FetchedInfo: Sendable, Hashable {
     var info: VideoInfo
     var jsonFile: URL
+    /// What the naming template in Settings produces, relative to the download
+    /// folder, e.g. "Me at the zoo [jNQXAC9IVRw].webm".
+    var suggestedFilename: String?
     var fetchedAt: Date = .now
 
     /// Signed stream URLs expire after a few hours; refetch well before that.
@@ -23,7 +26,13 @@ enum InfoFetcher {
         let result = try await ProcessRunner.run(tools.ytdlp, args, extraPath: [tools.deno.deletingLastPathComponent()])
         try Task.checkCancellation()
 
-        guard result.succeeded, let data = result.stdout.data(using: .utf8), !data.isEmpty else {
+        // Output is a "TUBEDFILENAME|…" line followed by one line of JSON.
+        let lines = result.stdout.split(whereSeparator: \.isNewline)
+        let suggested = lines.first { $0.hasPrefix(YTDLPCommand.filenameMarker) }
+            .map { String($0.dropFirst(YTDLPCommand.filenameMarker.count)) }
+        let json = lines.last { $0.hasPrefix("{") }.map(String.init) ?? ""
+
+        guard result.succeeded, let data = json.data(using: .utf8), !data.isEmpty else {
             let errorLine = result.stderr.split(whereSeparator: \.isNewline)
                 .last(where: { $0.hasPrefix("ERROR:") })
                 .map { String($0.dropFirst(6)) } ?? result.stderr
@@ -48,6 +57,6 @@ enum InfoFetcher {
 
         let file = tempDirectory.appending(path: "info-\(UUID().uuidString).json")
         try data.write(to: file)
-        return FetchedInfo(info: info, jsonFile: file)
+        return FetchedInfo(info: info, jsonFile: file, suggestedFilename: suggested)
     }
 }

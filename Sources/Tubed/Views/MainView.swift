@@ -45,7 +45,12 @@ struct MainView: View {
                     audioQuality: $audioQuality,
                     info: composer.fetched?.info
                 )
-                DestinationRow(path: $destinationPath)
+                VStack(spacing: 10) {
+                    DestinationRow(path: $destinationPath, carded: false)
+                    Divider()
+                    FileNameRow(extension: FileNaming.finalExtension(for: currentOptions))
+                }
+                .card()
                 downloadButton
             }
             .padding(20)
@@ -75,7 +80,7 @@ struct MainView: View {
     }
 
     private func startDownload() {
-        guard let (url, fetched) = composer.takeForDownload() else { return }
+        guard let (url, fetched, fileName) = composer.takeForDownload() else { return }
         let options = DownloadOptions(
             kind: kind,
             container: container,
@@ -83,7 +88,11 @@ struct MainView: View {
             audioFormat: audioFormat,
             audioQuality: audioQuality
         )
-        queue.add(url: url, fetched: fetched, options: options, destination: destinationURL)
+        queue.add(url: url, fetched: fetched, options: options, destination: destinationURL, fileName: fileName)
+    }
+
+    private var currentOptions: DownloadOptions {
+        DownloadOptions(kind: kind, container: container, videoQuality: videoQuality, audioFormat: audioFormat, audioQuality: audioQuality)
     }
 
     private func effectiveQuality(_ info: VideoInfo?) -> VideoQuality {

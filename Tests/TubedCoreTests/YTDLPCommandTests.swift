@@ -151,9 +151,25 @@ private func value(_ flag: String, in a: [String]) -> String? {
         #expect(value("--cookies-from-browser", in: info) == "firefox")
     }
 
+    @Test func infoArgumentsPrintFilenameThenJSON() {
+        var e = ExtraOptions()
+        e.filenameTemplate = "%(channel,uploader)s - %(title)s.%(ext)s"
+        let a = YTDLPCommand.infoArguments(url: "https://youtu.be/abc", tools: tools, extras: e)
+        #expect(value("--output", in: a) == "%(channel,uploader)s - %(title)s.%(ext)s")
+        let prints = a.indices.filter { a[$0] == "--print" }.map { a[$0 + 1] }
+        #expect(prints == ["TUBEDFILENAME|%(filename)s", "%()j"])
+    }
+
+    @Test func outputTemplateOverride() {
+        let a = YTDLPCommand.downloadArguments(
+            source: .infoJSON(json), destination: dest, options: DownloadOptions(),
+            extras: ExtraOptions(), tools: tools, outputTemplate: "My name.%(ext)s"
+        )
+        #expect(value("--output", in: a) == "My name.%(ext)s")
+    }
+
     @Test func infoArgumentsEndWithURLAfterSeparator() {
         let a = YTDLPCommand.infoArguments(url: "https://youtu.be/abc", tools: tools, extras: ExtraOptions())
-        #expect(a.contains("--dump-single-json"))
         #expect(Array(a.suffix(2)) == ["--", "https://youtu.be/abc"])
     }
 

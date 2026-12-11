@@ -2,6 +2,13 @@ import Foundation
 import Observation
 import TubedCore
 
+/// A file name the user typed for one download (without extension).
+struct CustomFileName: Sendable, Hashable {
+    var name: String
+    /// Folder from the naming template (e.g. a channel folder), kept as-is.
+    var folder: String?
+}
+
 /// State of the "new download" area in the main window: the URL and its fetched details.
 @Observable @MainActor
 final class Composer {
@@ -16,7 +23,52 @@ final class Composer {
     var urlText = "" {
         didSet { if urlText != oldValue { scheduleFetch() } }
     }
-    private(set) var phase: Phase = .empty
+    private(set) var phase: Phase = .empty {
+        didSet { if phase != oldValue { updateDefaultFileName() } }
+    }
+
+    /// The file name shown in the main window. Starts as the name the Settings
+    /// template produces for this video, and the user can type over it.
+    var fileName = ""
+    /// The template-generated name for the loaded video (no extension), if any.
+    private(set) var defaultFileName: String?
+    /// Folder part of the template (e.g. a per-channel folder), if any.
+    private(set) var fileFolder: String?
+
+    /// True when the user typed a name different from the default.
+    var isFileNameEdited: Bool {
+        guard let defaultFileName else { return false }
+        return fileName.trimmingCharacters(in: .whitespaces) != defaultFileName
+    }
+
+    /// The name that will actually be used if it differs from what was typed
+    /// (for example "AC/DC" becomes "AC-DC"), so the UI can say so.
+    var sanitizedFileNameIfChanged: String? {
+        guard isFileNameEdited, let clean = FileNaming.sanitize(fileName) else { return nil }
+        return clean == fileName.trimmingCharacters(in: .whitespaces) ? nil : clean
+    }
+
+    func resetFileName() {
+        fileName = defaultFileName ?? ""
+    }
+
+    private func updateDefaultFileName() {
+        guard case .loaded(let f) = phase else {
+            defaultFileName = nil
+            fileFolder = nil
+            fileName = ""
+            return
+        }
+        if let suggested = f.suggestedFilename {
+            let parts = FileNaming.split(suggested: suggested)
+            defaultFileName = parts.name
+            fileFolder = parts.folder
+        } else {
+            defaultFileName = FileNaming.sanitize(f.info.title) ?? f.info.id
+            fileFolder = nil
+        }
+        fileName = defaultFileName ?? ""
+    }
 
     @ObservationIgnored private var fetchTask: Task<Void, Never>?
     @ObservationIgnored private let tools: ToolManager
@@ -76,15 +128,20 @@ final class Composer {
         }
     }
 
-    /// Hands the current URL off to the queue and clears the field.
-    func takeForDownload() -> (url: String, fetched: FetchedInfo?)? {
+    /// Hands the current URL off to the queue and clears the field. `fileName` is
+    /// set only when the user chose their own name.
+    func takeForDownload() -> (url: String, fetched: FetchedInfo?, fileName: CustomFileName?)? {
         guard let url = normalizedURL, canDownload else { return nil }
         let fetched = self.fetched
+        var custom: CustomFileName?
+        if isFileNameEdited, let clean = FileNaming.sanitize(fileName), clean != defaultFileName {
+            custom = CustomFileName(name: clean, folder: fileFolder)
+        }
         fetchTask?.cancel()
         fetchTask = nil
         urlText = ""
         phase = .empty
-        return (url, fetched)
+        return (url, fetched, custom)
     }
 
     func clear() {

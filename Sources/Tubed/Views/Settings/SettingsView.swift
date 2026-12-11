@@ -32,24 +32,7 @@ struct GeneralSettingsView: View {
             Section("Default location") {
                 DestinationRow(path: $destinationPath, carded: false)
             }
-            Section {
-                TextField("Template", text: $template)
-                    .labelsHidden()
-                    .font(.system(.body, design: .monospaced))
-            } header: {
-                Text("File names")
-            } footer: {
-                HStack(spacing: 8) {
-                    Text("Uses yt-dlp's output template fields.")
-                    Link("Help", destination: URL(string: "https://github.com/yt-dlp/yt-dlp#output-template")!)
-                    Spacer()
-                    Button("Reset to Default") { template = ExtraOptions.defaultTemplate }
-                        .buttonStyle(.link)
-                        .disabled(template == ExtraOptions.defaultTemplate)
-                }
-                .font(.caption)
-                .foregroundStyle(.secondary)
-            }
+            FileNamingSection(template: $template)
             Section("Downloads") {
                 Stepper("Simultaneous downloads: \(maxConcurrent)", value: $maxConcurrent, in: 1...4)
                 Toggle(isOn: $appleCompatible) {
@@ -64,6 +47,80 @@ struct GeneralSettingsView: View {
             }
         }
         .formStyle(.grouped)
+    }
+}
+
+/// Settings → General → File names: pick a recommended pattern, or write a
+/// custom yt-dlp output template.
+struct FileNamingSection: View {
+    @Binding var template: String
+    @State private var isCustom = false
+
+    private static let customTag = "__custom__"
+
+    var body: some View {
+        Section {
+            Picker("Name files as", selection: selection) {
+                ForEach(FileNaming.presets) { preset in
+                    Text(preset.label).tag(preset.template)
+                }
+                Divider()
+                Text("Custom…").tag(Self.customTag)
+            }
+
+            if isCustom {
+                VStack(alignment: .leading, spacing: 6) {
+                    TextField("Template", text: $template, prompt: Text(ExtraOptions.defaultTemplate))
+                        .labelsHidden()
+                        .font(.system(.body, design: .monospaced))
+                        .autocorrectionDisabled()
+                    ForEach(FileNaming.problems(in: template), id: \.self) { problem in
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .font(.caption)
+                            .foregroundStyle(.orange)
+                    }
+                    HStack(spacing: 4) {
+                        Text("Use yt-dlp fields like %(title)s, %(channel)s or %(id)s.")
+                        Link("All fields", destination: URL(string: "https://github.com/yt-dlp/yt-dlp#output-template")!)
+                    }
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+                }
+            }
+
+            LabeledContent("Example") {
+                Text(example)
+                    .foregroundStyle(.secondary)
+                    .lineLimit(2)
+                    .multilineTextAlignment(.trailing)
+                    .textSelection(.enabled)
+            }
+        } header: {
+            Text("File names")
+        } footer: {
+            Text("You can also type a name for any single download in the main window.")
+                .font(.caption)
+                .foregroundStyle(.secondary)
+        }
+        .onAppear { isCustom = FileNaming.preset(for: template) == nil }
+    }
+
+    private var selection: Binding<String> {
+        Binding {
+            isCustom ? Self.customTag : template
+        } set: { newValue in
+            if newValue == Self.customTag {
+                isCustom = true   // keep the current template as a starting point
+            } else {
+                isCustom = false
+                template = newValue
+            }
+        }
+    }
+
+    private var example: String {
+        let t = template.trimmingCharacters(in: .whitespaces)
+        return FileNaming.render(t.isEmpty ? ExtraOptions.defaultTemplate : t)
     }
 }
 

@@ -19,6 +19,8 @@ final class DownloadItem: Identifiable {
     var extras: ExtraOptions
 
     var fetched: FetchedInfo?
+    /// Name chosen by the user for this download; nil means the Settings template.
+    let customFileName: CustomFileName?
     var title: String
     var author: String?
     var thumbnail: URL?
@@ -36,9 +38,10 @@ final class DownloadItem: Identifiable {
     @ObservationIgnored var task: Task<Void, Never>?
     @ObservationIgnored var cancelRequested = false
 
-    init(url: String, fetched: FetchedInfo?, options: DownloadOptions, destination: URL, extras: ExtraOptions) {
+    init(url: String, fetched: FetchedInfo?, options: DownloadOptions, destination: URL, extras: ExtraOptions, customFileName: CustomFileName? = nil) {
         self.url = url
         self.fetched = fetched
+        self.customFileName = customFileName
         self.options = options
         self.destination = destination
         self.extras = extras
@@ -72,8 +75,11 @@ final class DownloadQueue {
     var hasActive: Bool { items.contains { $0.state.isActive } }
     var hasFinished: Bool { items.contains { $0.state.isDone } }
 
-    func add(url: String, fetched: FetchedInfo?, options: DownloadOptions, destination: URL) {
-        let item = DownloadItem(url: url, fetched: fetched, options: options, destination: destination, extras: Prefs.extraOptions())
+    func add(url: String, fetched: FetchedInfo?, options: DownloadOptions, destination: URL, fileName: CustomFileName? = nil) {
+        let item = DownloadItem(
+            url: url, fetched: fetched, options: options, destination: destination,
+            extras: Prefs.extraOptions(), customFileName: fileName
+        )
         items.insert(item, at: 0)
         pump()
     }
@@ -167,12 +173,18 @@ final class DownloadQueue {
         item.detail = "Starting…"
         item.fraction = nil
 
+        var outputTemplate: String?
+        if let custom = item.customFileName {
+            let name = Self.availableName(custom, ext: FileNaming.finalExtension(for: item.options), in: item.destination)
+            outputTemplate = FileNaming.literalTemplate(name: name, folder: custom.folder)
+        }
         var args = YTDLPCommand.downloadArguments(
             source: .infoJSON(fetched.jsonFile),
             destination: item.destination,
             options: item.options,
             extras: item.extras,
-            tools: paths
+            tools: paths,
+            outputTemplate: outputTemplate
         )
         args.insert(contentsOf: ["--print", "before_dl:TUBEDNAME|%(filename)s"], at: 0)
 
@@ -232,6 +244,20 @@ final class DownloadQueue {
         if d.bool(forKey: Prefs.revealWhenDone), let file = item.outputFile {
             NSWorkspace.shared.activateFileViewerSelecting([file])
         }
+    }
+
+    /// Avoids overwriting (or silently skipping because of) an existing file with a
+    /// name the user typed: "Name" becomes "Name 2", "Name 3", and so on.
+    static func availableName(_ custom: CustomFileName, ext: String?, in destination: URL) -> String {
+        guard let ext else { return custom.name }
+        let folder = custom.folder.map { destination.appending(path: $0, directoryHint: .isDirectory) } ?? destination
+        var candidate = custom.name
+        var n = 2
+        while FileManager.default.fileExists(atPath: folder.appending(path: "\(candidate).\(ext)").path) {
+            candidate = "\(custom.name) \(n)"
+            n += 1
+        }
+        return candidate
     }
 
     private func update(_ item: DownloadItem, with p: DownloadProgress) {

@@ -61,6 +61,7 @@ struct QueueRow: View {
                         .font(.callout.weight(.medium))
                         .lineLimit(1)
                         .truncationMode(.tail)
+                        .help(item.outputFile.map { "Saved as \($0.lastPathComponent)" } ?? item.title)
                     Spacer(minLength: 4)
                     Text(item.options.summary)
                         .font(.caption)
