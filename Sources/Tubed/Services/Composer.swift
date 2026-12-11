@@ -3,7 +3,7 @@ import Observation
 import TubedCore
 
 /// A file name the user typed for one download (without extension).
-struct CustomFileName: Sendable, Hashable {
+struct CustomFileName: Sendable, Hashable, Codable {
     var name: String
     /// Folder from the naming template (e.g. a channel folder), kept as-is.
     var folder: String?

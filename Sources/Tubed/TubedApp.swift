@@ -7,6 +7,7 @@ struct TubedApp: App {
     @State private var tools: ToolManager
     @State private var queue: DownloadQueue
     @State private var composer: Composer
+    @State private var updates: UpdateCenter
 
     init() {
         Prefs.registerDefaults()
@@ -17,6 +18,10 @@ struct TubedApp: App {
         _tools = State(initialValue: tools)
         _queue = State(initialValue: queue)
         _composer = State(initialValue: Composer(tools: tools))
+        let appUpdater = AppUpdater(tempDirectory: tools.tempDirectory)
+        appUpdater.downloadsActive = { [weak queue] in queue?.hasActive ?? false }
+        appUpdater.toolsBusy = { [weak tools] in tools?.busy ?? false }
+        _updates = State(initialValue: UpdateCenter(app: appUpdater, tools: tools))
         AppDelegate.queue = queue
     }
 
@@ -26,9 +31,11 @@ struct TubedApp: App {
                 .environment(tools)
                 .environment(queue)
                 .environment(composer)
+                .environment(updates)
+                .environment(updates.app)
                 .task {
                     Notifier.requestAuthorization()
-                    await tools.autoUpdateIfDue()
+                    await updates.launchCheck()
                 }
         }
         .defaultSize(width: 540, height: 700)
@@ -41,6 +48,8 @@ struct TubedApp: App {
             SettingsView()
                 .environment(tools)
                 .environment(queue)
+                .environment(updates)
+                .environment(updates.app)
         }
     }
 }
@@ -50,6 +59,10 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
 
     func applicationShouldTerminateAfterLastWindowClosed(_ sender: NSApplication) -> Bool {
         MainActor.assumeIsolated { !(Self.queue?.hasActive ?? false) }
+    }
+
+    func applicationWillTerminate(_ notification: Notification) {
+        MainActor.assumeIsolated { Self.queue?.saveHistory() }
     }
 
     func applicationShouldHandleReopen(_ sender: NSApplication, hasVisibleWindows flag: Bool) -> Bool {

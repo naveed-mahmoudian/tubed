@@ -342,14 +342,20 @@ final class ToolManager {
         }
     }
 
-    /// On launch: at most once a day, quietly bring yt-dlp up to date.
-    func autoUpdateIfDue() async {
-        let d = UserDefaults.standard
-        guard isReady, d.object(forKey: Prefs.autoUpdateYtdlp) as? Bool ?? true else { return }
-        if let lastChecked, Date.now.timeIntervalSince(lastChecked) < 24 * 3600 { return }
-        await checkForUpdates([.ytdlp])
-        if availableUpdates[.ytdlp] != nil, !downloadsActive() {
-            await update([.ytdlp])
-        }
+    // MARK: Skipped versions
+
+    /// Versions the user chose to skip from the launch prompt (tool → version).
+    private var skippedVersions: [String: String] {
+        UserDefaults.standard.dictionary(forKey: Prefs.skippedToolVersions) as? [String: String] ?? [:]
+    }
+
+    func isSkipped(_ tool: Tool, version: String) -> Bool {
+        skippedVersions[tool.rawValue] == version
+    }
+
+    func skip(_ updates: [Tool: String]) {
+        var skipped = skippedVersions
+        for (tool, version) in updates { skipped[tool.rawValue] = version }
+        UserDefaults.standard.set(skipped, forKey: Prefs.skippedToolVersions)
     }
 }

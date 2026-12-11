@@ -5,6 +5,7 @@ struct MainView: View {
     @Environment(ToolManager.self) private var tools
     @Environment(DownloadQueue.self) private var queue
     @Environment(Composer.self) private var composer
+    @Environment(UpdateCenter.self) private var updates
 
     @AppStorage(Prefs.mediaKind) private var kind: MediaKind = .video
     @AppStorage(Prefs.videoContainer) private var container: VideoContainer = .mp4
@@ -14,6 +15,7 @@ struct MainView: View {
     @AppStorage(Prefs.destinationPath) private var destinationPath = Prefs.defaultDownloads.path
 
     var body: some View {
+        @Bindable var updates = updates
         Group {
             if tools.isReady {
                 content
@@ -21,7 +23,15 @@ struct MainView: View {
                 SetupView()
             }
         }
+        .overlay(alignment: .bottom) {
+            UpdateBanner()
+        }
+        .animation(.default, value: updates.app.phase)
         .frame(minWidth: 500, minHeight: 600)
+        .sheet(item: $updates.prompt, onDismiss: { updates.promptDismissed() }) { prompt in
+            UpdatePromptView(prompt: prompt)
+                .interactiveDismissDisabled()
+        }
         .toolbar {
             ToolbarItem(placement: .primaryAction) {
                 SettingsLink {

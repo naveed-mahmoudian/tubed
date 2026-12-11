@@ -1,8 +1,8 @@
 import Foundation
 
 /// Turns yt-dlp error text into something a person can act on.
-public struct FriendlyError: Equatable, Sendable {
-    public enum Suggestion: Equatable, Sendable {
+public struct FriendlyError: Equatable, Sendable, Codable {
+    public enum Suggestion: String, Equatable, Sendable, Codable {
         case useCookies
         case updateYTDLP
         case reinstallComponents

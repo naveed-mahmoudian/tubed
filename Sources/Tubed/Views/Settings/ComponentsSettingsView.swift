@@ -3,8 +3,6 @@ import SwiftUI
 struct ComponentsSettingsView: View {
     @Environment(ToolManager.self) private var tools
     @Environment(DownloadQueue.self) private var queue
-    @AppStorage(Prefs.autoUpdateYtdlp) private var autoUpdate = true
-    @AppStorage(Prefs.ytdlpChannel) private var channel = "stable"
     @AppStorage(Prefs.customYtdlpPath) private var customYtdlp = ""
     @AppStorage(Prefs.customFfmpegPath) private var customFfmpeg = ""
     @AppStorage(Prefs.customDenoPath) private var customDeno = ""
@@ -52,17 +50,6 @@ struct ComponentsSettingsView: View {
                         .disabled(tools.busy)
                 }
                 .font(.callout)
-            }
-
-            Section("yt-dlp updates") {
-                Toggle(isOn: $autoUpdate) {
-                    Text("Update yt-dlp automatically")
-                    Text("Checks once a day at launch. YouTube changes often, so this keeps downloads working.")
-                }
-                Picker("Release channel", selection: $channel) {
-                    Text("Stable").tag("stable")
-                    Text("Nightly (fixes arrive sooner)").tag("nightly")
-                }
             }
 
             Section {

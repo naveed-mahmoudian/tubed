@@ -12,6 +12,8 @@ struct SettingsView: View {
                 .tabItem { Label("Cookies", systemImage: "person.badge.key") }
             ComponentsSettingsView()
                 .tabItem { Label("Components", systemImage: "shippingbox") }
+            UpdatesSettingsView()
+                .tabItem { Label("Updates", systemImage: "arrow.triangle.2.circlepath") }
         }
         .frame(width: 500)
         .fixedSize(horizontal: false, vertical: true)

@@ -27,7 +27,13 @@ enum Prefs {
 
     static let cookieBrowser = "cookieBrowser"
 
+    /// Pre-1.1 setting (yt-dlp only); seeds `autoUpdateComponents`.
     static let autoUpdateYtdlp = "autoUpdateYtdlp"
+    static let autoUpdateComponents = "autoUpdateComponents"
+    static let autoUpdateApp = "autoUpdateApp"
+    static let skippedAppVersion = "skippedAppVersion"
+    static let skippedToolVersions = "skippedToolVersions"
+    static let lastAppUpdateCheck = "lastAppUpdateCheck"
     static let ytdlpChannel = "ytdlpChannel"
     static let customYtdlpPath = "customYtdlpPath"
     static let customFfmpegPath = "customFfmpegPath"
@@ -37,7 +43,8 @@ enum Prefs {
     static let lastUpdateCheck = "lastUpdateCheck"
 
     static func registerDefaults() {
-        UserDefaults.standard.register(defaults: [
+        let d = UserDefaults.standard
+        d.register(defaults: [
             destinationPath: defaultDownloads.path,
             mediaKind: MediaKind.video.rawValue,
             videoContainer: VideoContainer.mp4.rawValue,
@@ -58,7 +65,9 @@ enum Prefs {
             autoSubtitles: false,
             embedSubtitles: true,
             cookieBrowser: CookieBrowser.none.rawValue,
-            autoUpdateYtdlp: true,
+            autoUpdateApp: true,
+            // Someone who turned off yt-dlp auto-updates before 1.1 keeps them off.
+            autoUpdateComponents: d.object(forKey: autoUpdateYtdlp) as? Bool ?? true,
             ytdlpChannel: "stable",
         ])
     }

@@ -12,7 +12,7 @@ final class DownloadItem: Identifiable {
         var isDone: Bool { self == .finished || self == .failed || self == .cancelled }
     }
 
-    let id = UUID()
+    let id: UUID
     let url: String
     let options: DownloadOptions
     let destination: URL
@@ -38,7 +38,12 @@ final class DownloadItem: Identifiable {
     @ObservationIgnored var task: Task<Void, Never>?
     @ObservationIgnored var cancelRequested = false
 
+    /// When the download was added.
+    let addedAt: Date
+
     init(url: String, fetched: FetchedInfo?, options: DownloadOptions, destination: URL, extras: ExtraOptions, customFileName: CustomFileName? = nil) {
+        self.id = UUID()
+        self.addedAt = .now
         self.url = url
         self.fetched = fetched
         self.customFileName = customFileName
@@ -48,6 +53,41 @@ final class DownloadItem: Identifiable {
         self.title = fetched?.info.title ?? url
         self.author = fetched?.info.author
         self.thumbnail = fetched?.info.thumbnail
+    }
+
+    /// Restores a download saved in the history file.
+    init(record r: DownloadRecord) {
+        id = r.id
+        addedAt = r.addedAt
+        url = r.url
+        options = r.options
+        destination = URL(fileURLWithPath: r.destination, isDirectory: true)
+        extras = Prefs.extraOptions()
+        customFileName = r.customFileName
+        title = r.title
+        author = r.author
+        thumbnail = r.thumbnail
+        outputFile = r.outputFile.map { URL(fileURLWithPath: $0) }
+        error = r.error
+        switch r.state {
+        case "finished": state = .finished
+        case "failed": state = .failed
+        default: state = .cancelled
+        }
+        detail = r.detail
+        fraction = state == .finished ? 1 : nil
+    }
+
+    var record: DownloadRecord {
+        // Anything still waiting or running when Tubed quits can be retried later.
+        let interrupted = !state.isDone
+        return DownloadRecord(
+            id: id, addedAt: addedAt, url: url, options: options, destination: destination.path,
+            customFileName: customFileName, title: title, author: author, thumbnail: thumbnail,
+            state: interrupted ? "cancelled" : "\(state)",
+            detail: interrupted ? "Interrupted when Tubed quit" : detail,
+            outputFile: outputFile?.path, error: error
+        )
     }
 
     func appendLog(_ line: String) {
@@ -63,13 +103,52 @@ final class DownloadItem: Identifiable {
     }
 }
 
+/// One download as stored in history.json.
+struct DownloadRecord: Codable {
+    var id: UUID
+    var addedAt: Date
+    var url: String
+    var options: DownloadOptions
+    var destination: String
+    var customFileName: CustomFileName?
+    var title: String
+    var author: String?
+    var thumbnail: URL?
+    var state: String
+    var detail: String
+    var outputFile: String?
+    var error: FriendlyError?
+}
+
 @Observable @MainActor
 final class DownloadQueue {
     private(set) var items: [DownloadItem] = []
     private let tools: ToolManager
+    private let historyFile: URL
+    static let historyLimit = 200
 
     init(tools: ToolManager) {
         self.tools = tools
+        historyFile = tools.supportDirectory.appending(path: "history.json")
+        loadHistory()
+    }
+
+    // MARK: History
+
+    private func loadHistory() {
+        guard let data = try? Data(contentsOf: historyFile) else { return }
+        let decoder = JSONDecoder()
+        decoder.dateDecodingStrategy = .iso8601
+        guard let records = try? decoder.decode([DownloadRecord].self, from: data) else { return }
+        items = records.prefix(Self.historyLimit).map(DownloadItem.init(record:))
+    }
+
+    /// Writes the list (newest first) so it survives quitting and app updates.
+    func saveHistory() {
+        let encoder = JSONEncoder()
+        encoder.dateEncodingStrategy = .iso8601
+        guard let data = try? encoder.encode(items.prefix(Self.historyLimit).map(\.record)) else { return }
+        try? data.write(to: historyFile, options: .atomic)
     }
 
     var hasActive: Bool { items.contains { $0.state.isActive } }
@@ -82,6 +161,7 @@ final class DownloadQueue {
         )
         items.insert(item, at: 0)
         pump()
+        saveHistory()
     }
 
     func cancel(_ item: DownloadItem) {
@@ -89,6 +169,7 @@ final class DownloadQueue {
         case .waiting:
             item.state = .cancelled
             item.detail = "Cancelled"
+            saveHistory()
         case .fetching, .downloading, .processing:
             item.cancelRequested = true
             item.detail = "Cancelling…"
@@ -122,10 +203,12 @@ final class DownloadQueue {
     func remove(_ item: DownloadItem) {
         if item.state.isActive { cancel(item) }
         items.removeAll { $0.id == item.id }
+        saveHistory()
     }
 
     func clearFinished() {
         items.removeAll { $0.state.isDone }
+        saveHistory()
     }
 
     /// Starts waiting items while there is capacity.
@@ -148,6 +231,7 @@ final class DownloadQueue {
             item.process = nil
             item.task = nil
             pump()
+            saveHistory()
         }
         let paths = tools.paths
 
