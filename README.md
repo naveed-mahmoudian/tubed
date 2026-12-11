@@ -36,15 +36,32 @@ Homebrew).
 You need Xcode (or the Command Line Tools) with Swift 6.
 
 ```sh
-./scripts/build-app.sh      # → build/Tubed.app and build/Tubed.zip (universal, ad-hoc signed)
-swift test                  # unit tests for the yt-dlp command builder and output parsers
+./scripts/build-app.sh            # universal app → build/Tubed.app and build/Tubed.zip
+./scripts/build-app.sh arm64      # Apple Silicon only → build/Tubed-<version>-AppleSilicon.zip
+./scripts/build-app.sh intel      # Intel only → build/Tubed-<version>-Intel.zip
+./scripts/build-app.sh all        # both single-architecture zips (what a release attaches)
+swift test                        # unit tests for the yt-dlp command builder and output parsers
 ```
 
-You can also open `Package.swift` in Xcode to edit the code. Build the `.app` with the
-script, because notifications only work from a real app bundle.
+Every build is ad-hoc signed and requires macOS 15 or later. You can also open
+`Package.swift` in Xcode to edit the code. Build the `.app` with the script, because
+notifications only work from a real app bundle.
+
+## Make a release
+1. Bump `CFBundleShortVersionString` (and `CFBundleVersion`) in `Resources/Info.plist`,
+   then commit and push.
+2. Build the zips and publish them with the [GitHub CLI](https://cli.github.com):
+   ```sh
+   ./scripts/build-app.sh all
+   V=$(/usr/libexec/PlistBuddy -c 'Print CFBundleShortVersionString' Resources/Info.plist)
+   gh release create "v$V" --target main --title "Tubed $V" \
+     "build/Tubed-$V-AppleSilicon.zip#Tubed for Apple Silicon Macs (M1 and newer)" \
+     "build/Tubed-$V-Intel.zip#Tubed for Intel Macs"
+   ```
 
 ## Install on another Mac
-1. Copy `build/Tubed.zip` to the other Mac (AirDrop works) and unzip it into `/Applications`.
+1. Download the zip for that Mac from the repo's **Releases** page (or copy a zip you
+   built, for example over AirDrop), unzip it, and move `Tubed.app` into `/Applications`.
 2. The app isn't notarized, so macOS blocks it the first time you open it. Open it once,
    then go to **System Settings → Privacy & Security** and click **Open Anyway**.
    Alternatively, run this in Terminal:
